@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+*.log
+.pytest_cache/
+.coverage
+
+# Local configuration and secrets
+.env
+.streamlit/secrets.toml
+
+# Model weights and experiment outputs (keep manifests, not bulky generated data)
+*.pt
+*.onnx
+*.engine
+data/videos/*
+!data/videos/.gitkeep
+outputs/*
+!outputs/.gitkeep
+*.sqlite
+*.db
+
+# Notebook/editor/OS
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
