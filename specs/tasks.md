@@ -1,4 +1,4 @@
-# Milestone Tasks (M0)
+# Milestone Tasks (M0–M8)
 
 Completion means acceptance criteria have been checked and evidence recorded. A task is not complete merely because files were written. Verification can be documentation review, tests, or a reproducible experiment as specified.
 
@@ -34,7 +34,7 @@ Completion means acceptance criteria have been checked and evidence recorded. A 
 - **Output:** tracked frame records with IDs, histories, direction and continuity indicators.
 - **Acceptance:** IDs/history update in sequence; temporary loss handled within configured bound; fragmented track is flagged and no identity permanence implied.
 - **Verification:** deterministic tracker fixture tests plus manual inspection of an ordinary short clip; record clip, model, settings and observations.
-- **Status:** Implemented. Native ByteTrack assigned IDs and retained identity through a synthetic one-frame miss; history/direction/gap unit tests pass. Manual traffic clip inspection remains pending footage.
+- **Status:** Implemented. Native ByteTrack assigned IDs and retained identity through a synthetic one-frame miss; history/direction/gap unit tests pass. Dependency validation: installed `lap 0.5.14` from `lap>=0.5.12,<0.6` in a fresh Python 3.12 virtual environment, installed `requirements.txt`, and ran the full suite: 22 passed. Manual traffic clip inspection remains pending footage.
 ### M1-03 M1 handoff
 - **Dependencies:** M1-01, M1-02
 - **Output:** runnable local CPU detection/tracking demo and updated usage docs.
@@ -44,10 +44,22 @@ Completion means acceptance criteria have been checked and evidence recorded. A 
 
 ### M1-04 Colab GPU validation notebook
 - **Dependencies:** M1-01, M1-02; current M1 source available to the Colab runtime; suitable MP4/AVI for an actual run.
-- **Output:** `notebooks/CROSSGUARD_M1_GPU_Validation.ipynb`; metadata and output artifacts under a per-run `outputs/colab_m1_<UTC>/` directory.
-- **Acceptance:** calls the existing detector and `VideoPipeline`; supports Drive/upload/direct public URL/local path; verifies CUDA when available; separates detector-only latency from full-pipeline throughput; writes annotated MP4, CSV, tracking JSON and experiment metadata; provides visual/manual review prompts without inventing accuracy metrics; documents CPU fallback and known limitations.
-- **Verification:** notebook JSON and all Python code cells validate locally. Colab runtime execution and recorded-road-video verification are pending; do not mark experiment validation complete until a successful run is reviewed and its artifacts are retained.
-- **Status:** Notebook implemented; static validation passed. Colab GPU execution remains pending. The current working-tree M1 files must be pushed or supplied as a ZIP because clone mode uses the remote branch.
+- **Output:** `notebooks/CROSSGUARD_M1_GPU_Validation_v2.ipynb`; independent outputs for both configured Drive videos, one comparison CSV, and a blank manual-review CSV in a unique Drive run directory.
+- **Acceptance:** requires NVIDIA T4; calls the existing detector and `VideoPipeline` independently for each input; records input SHA-256, runtime/configuration, detector-only benchmark and full-pipeline duration/throughput; writes annotated MP4, detections CSV, tracking JSON and metadata per video; exports comparison and manual-review templates to Drive without inventing accuracy metrics or overwriting historical runs.
+- **Verification:** JSON valid; all 6 Python cells parse; local imports and required API/configuration assertions match current source; full regression suite passes 22 tests. The notebook has not been executed in Colab, so GPU processing, Drive output creation, and manual review remain pending.
+- **Status:** v2 notebook prepared and locally validated. Colab execution is outstanding; make the current source available by push or repository ZIP and follow the README execution steps. The original notebook remains unchanged.
+
+### M1-05 Independent video validation and review
+- **Dependencies:** M1-01 through M1-04; two separate ordinary traffic videos; retained outputs; manual review.
+- **Output:** independent per-video experiment records and completed manual review templates; comparison in `specs/evaluation-plan.md`.
+- **Acceptance:** each run records frames, duration, throughput, class counts, unique IDs and tracked observations; no aggregation into accuracy; both videos reviewed for pedestrian, motorcycle and vehicle detection, boxes, ID continuity/switches/loss, direction, false positives and misses. Results must reconcile to actual artifacts.
+- **Status:** In progress. Experiment 1 metrics were supplied in the task handoff, but its output artifacts and review notes are not in this workspace. Experiment 2 is prepared in the Colab notebook; it has not been run. M1 is not fully validated.
+
+### M1-06 ByteTrack dependency installation
+- **Dependencies:** M1-02; Python environment with pip and compatible wheels.
+- **Output:** Ultralytics-compatible `lap` dependency in `requirements.txt`; reproducible setup and regression-suite commands in README.
+- **Acceptance:** dependency is installed before ByteTrack construction; native ByteTrack regression test and full suite pass without skipping tests or changing tracking code.
+- **Verification:** `lap>=0.5.12,<0.6` installed as 0.5.14 under Python 3.12.3; `pip install -r requirements.txt` completed in a new venv created with `--system-site-packages`; `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q` passed all 22 tests. Plugin autoload was disabled because the inherited system `launch_testing` plugin is incompatible with installed pytest. No tests were skipped. A fully isolated package set was not used because Python 3.11 is unavailable in this environment; the repository's documented Python 3.11 target remains to be verified.
 
 ## M2 — Camera calibration and feasibility
 ### M2-01 Calibration representation

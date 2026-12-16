@@ -11,7 +11,7 @@ CROSSGUARD AI is a software-first prototype exploring road-user detection, track
 | Milestone | Status |
 |---|---|
 | M0 — Specifications and architecture | Complete |
-| M1 — YOLOv8 detection and ByteTrack | Implemented; road-video/GPU validation pending |
+| M1 — YOLOv8 detection and ByteTrack | Implemented; validation in progress, not complete |
 | M2 — Calibration and camera feasibility | Not started |
 | M3 — Speed and arrival estimates | Not started |
 | M4 — Pedestrian state | Not started |
@@ -20,7 +20,7 @@ CROSSGUARD AI is a software-first prototype exploring road-user detection, track
 | M7 — Streamlit dashboard | Not started |
 | M8 — Evaluation and documentation | Not started |
 
-No application, detection, tracking or warning behavior has been implemented in M0. No footage has been evaluated and no performance results or detection range are claimed.
+M0 specifies the architecture and behavior. M1 provides detection and tracking. No speed, ETA, crossing-state, conflict or warning behavior has been implemented. Experiment 1 counts are recorded below as reported run outputs, not accuracy measurements.
 
 ## Specification set
 
@@ -62,6 +62,14 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
+`requirements.txt` includes `lap>=0.5.12,<0.6`, which Ultralytics' native ByteTrack implementation uses for linear assignment. The lower bound is required by Ultralytics; keeping the upper bound below the next major release avoids silently adopting an unvalidated API. Install the project requirements before running the tests so ByteTrack's regression test can construct the native tracker. If testing alone, the minimal additional tracker dependency can be installed with `python -m pip install 'lap>=0.5.12,<0.6'`; this does not replace installing the rest of `requirements.txt` for the application.
+
+Run the regression suite from the activated environment with:
+
+```bash
+python -m pytest -q
+```
+
 The current development environment was Python 3.12.3; Python 3.11 compatibility has not yet been verified. Model weights are not committed; Ultralytics downloads `yolov8n.pt` on first use unless `--model` names a local checkpoint. Record checkpoint/version in experiment records.
 
 ## M1: recorded-video detection and tracking
@@ -97,12 +105,21 @@ Successful processing writes:
 The pipeline accepts only `.mp4` and `.avi` extensions and reports actionable errors for missing/unsupported/unopenable video, invalid dimensions, failed output writer, model/tracker errors and frame processing failures. Corrupt or empty decoded frames are skipped; decode failure signaled by OpenCV is treated as end-of-stream. OpenCV cannot always distinguish a damaged tail from normal EOF.
 
 ## M1 verification status
-The default pretrained YOLOv8n checkpoint loaded and ran one CPU inference on a blank synthetic frame (0 detections, as expected); CUDA was unavailable. Native ByteTrack retained an ID across a one-frame missed detection in a synthetic unit case. A generated four-frame video passed a real OpenCV encode → pipeline → decode round trip with mocked detections. The focused suite passes 22 tests. There was no road video in `data/videos/`, so actual road-user detection, real-video tracking, traffic-derived CPU/GPU throughput and camera feasibility remain unverified. Synthetic and mocked tests are not camera feasibility results.
+The default pretrained YOLOv8n checkpoint loaded and ran one CPU inference on a blank synthetic frame (0 detections, as expected). Native ByteTrack retained an ID across a one-frame missed detection in a synthetic unit case. A generated four-frame video passed an OpenCV encode → pipeline → decode round trip with mocked detections. The baseline regression suite has 22 tests. The project owner reports experiment 1 results from an NVIDIA T4 run: 56,523 frames; internal processing 33.032 FPS; full-pipeline throughput 32.991 FPS; 327,085 raw detections; 287,709 tracked observations; 7,488 IDs. Raw class counts: person 109,584; motorcycle 2,965; car 200,999; bus 4,174; truck 9,363. These counts do not measure precision or recall. Its processing duration was not reported. The four expected artifacts were not found locally, and no manual review is available, so this run is not independently auditable here. Experiment 2 is prepared but not yet run. M1 remains partially verified until both video runs' artifacts are retained and both have manual quality reviews. No accuracy or camera-range claim is made.
 
 ## Colab M1 GPU validation
-Open [`notebooks/CROSSGUARD_M1_GPU_Validation.ipynb`](notebooks/CROSSGUARD_M1_GPU_Validation.ipynb) in Google Colab and select a GPU runtime. The notebook checks Python/CUDA/GPU information, verifies M1 imports, loads the existing detector, benchmarks detector-only latency separately from end-to-end `VideoPipeline` throughput, and saves annotated MP4, detections CSV, tracking summary JSON and `experiment_metadata.json`. It supports Drive, browser upload, direct public video URL and local-path inputs. It installs only missing M1 dependencies and does not upgrade Colab's managed PyTorch/CUDA stack.
+Use the new two-video notebook: [`notebooks/CROSSGUARD_M1_GPU_Validation_v2.ipynb`](notebooks/CROSSGUARD_M1_GPU_Validation_v2.ipynb). It runs each input independently through the existing YOLOv8 detector, COCO filter, ByteTrack, history/direction logic, `VideoPipeline`, and exporters. It requires an NVIDIA T4, hashes both inputs before and after processing, times a detector-only sample separately from the full pipeline, and writes each video's outputs plus a per-video comparison CSV and blank manual-review template directly to Google Drive. It installs only absent M1 dependencies and leaves Colab's managed PyTorch/CUDA stack intact. The earlier single-video notebook is retained unchanged.
 
-The current working tree's M0/M1 implementation may not yet be present on the GitHub remote. Before using clone mode, push the current source to the configured branch; otherwise upload a ZIP containing the repository root as `/content/CROSSGUARD-AI.zip` before running repository setup. The notebook validates required source files and stops if it cloned an older revision. No real-road video or Colab GPU run has been completed yet. GPU runtime results must be saved with input checksum and configuration; visual review is not an accuracy score without ground-truth annotations.
+### Exact Colab execution steps
+
+1. Ensure both videos are in `MyDrive/CROSSGUARD-DATA/raw/` with these exact filenames: `Highway sounds cars trucks passing by for sleeping relaxing.mp4` and `Crossing the Street Shouldn't Be Deadly (but it is).mp4`.
+2. Make the current M1 source available to Colab. Push it to the notebook's configured `main` branch before clone mode, or upload a repository-root ZIP as `/content/CROSSGUARD-AI.zip`. The notebook checks the required M1 source/API and stops if they are missing.
+3. Open `CROSSGUARD_M1_GPU_Validation_v2.ipynb` in Colab. Select **Runtime → Change runtime type → T4 GPU**.
+4. Choose **Runtime → Run all**. Confirm the CUDA/GPU cell reports an NVIDIA T4. Approve the Google Drive mount prompt.
+5. Wait for both independent experiments to finish. The notebook creates a unique, non-overwriting folder at `MyDrive/CROSSGUARD-DATA/outputs/m1_gpu_validation_v2_<UTC>_<suffix>/`.
+6. Inspect each annotated video and fill the corresponding rows in `manual_review_template.csv`. Save the review separately from computed metrics. The notebook file itself contains no claimed Colab execution or results.
+
+Each experiment folder contains `annotated_video.mp4`, `detections.csv`, `tracking_summary.json`, and `experiment_metadata.json`. The run root contains `experiment_comparison.csv` and `manual_review_template.csv`. Detection/class counts are raw outputs, not accuracy measures; a successful notebook run does not substitute for manual review or annotated ground truth. No historical run folder is deleted automatically.
 
 ## Detection classes
 Initial pretrained YOLOv8 COCO IDs: `person=0`, `car=2`, `motorcycle=3`, `bus=5`, `truck=7`. COCO does not give this project dedicated auto-rickshaw, tractor or cattle classes. A motorcycle rider can be detected as a person and must not automatically be interpreted as a pedestrian; this ambiguity is an explicit evaluation target.
@@ -123,4 +140,4 @@ Keep source video local unless sharing is authorized. Record clip identifiers/ch
 Cross-document review establishes a consistent COCO class map, zone-derived states, calibrated-only speed/ETA, no weighted risk score, exact two-stage predicates and conservative degraded semantics. Open engineering inputs include the actual camera and placement, calibration survey, available video, frame timestamps, operating speed distribution, warning-window/safety-margin values, clearance-time policy and deployment hardware. These need measurement/configuration before later milestones can claim feasibility. This project structure is a prototype and has no safety certification.
 
 ## Remaining M1 work
-The YOLOv8 detector, ByteTrack adapter, track history, direction estimate, video pipeline and exports are implemented. M1 still needs validation on ordinary recorded road footage: inspect detections/IDs/directions and retain the notebook output artifacts. The Colab notebook is a reproducible runner, not evidence that GPU or road-video validation has already passed. M1 does not emit calibrated speed, ETA or conflict warnings. See `specs/tasks.md` for acceptance gates. M2 has not started.
+The YOLOv8 detector, ByteTrack adapter, track history, direction estimate, video pipeline and exports are implemented. Retain/reconcile experiment 1 artifacts, run experiment 2, and complete separate manual reviews for both videos (pedestrian, motorcycle and vehicle detections, boxes, ID continuity/switches/loss, direction, false detections and misses). See the independent comparison and review template in `specs/evaluation-plan.md`. M1 does not emit calibrated speed, ETA or conflict warnings. M2 has not started; begin it only after M1 acceptance is reviewed.

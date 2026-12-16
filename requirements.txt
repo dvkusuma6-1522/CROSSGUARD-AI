@@ -1,8 +1,6 @@
-# Runtime and development dependencies for the specified prototype stack.
-# Pin exact compatible versions after M1 environment validation; M0 records no
-# experimental compatibility result.
+# Runtime and development dependencies for the prototype stack.
 ultralytics>=8.0,<9
-lap>=0.5.12
+lap>=0.5.12,<0.6
 opencv-python
 numpy
 pandas
