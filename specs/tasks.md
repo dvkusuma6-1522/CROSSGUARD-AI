@@ -62,16 +62,56 @@ Completion means acceptance criteria have been checked and evidence recorded. A 
 - **Verification:** `lap>=0.5.12,<0.6` installed as 0.5.14 under Python 3.12.3; `pip install -r requirements.txt` completed in a new venv created with `--system-site-packages`; `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q` passed all 22 tests. Plugin autoload was disabled because the inherited system `launch_testing` plugin is incompatible with installed pytest. No tests were skipped. A fully isolated package set was not used because Python 3.11 is unavailable in this environment; the repository's documented Python 3.11 target remains to be verified.
 
 ## M2 — Camera calibration and feasibility
-### M2-01 Calibration representation
+M2 implementation tooling is in place; camera-specific measurements, Colab runs, annotation, and manual review remain outstanding. Do not mark M2 complete until camera feasibility evidence is collected and reviewed.
+
+### M2-01 Calibration models and provenance
 - **Dependencies:** M1
-- **Output:** validated zones/reference points and calibration record.
-- **Acceptance:** invalid geometry rejected; calibrated mapping records provenance and validity area.
-- **Verification:** geometry tests and independent point/distance check.
-### M2-02 Feasibility dataset/protocol
-- **Dependencies:** M1; suitable video and distance annotation
-- **Output:** annotated clips/frames and reproducible comparison at 30, 50, 80, 100, 112, 130 and (if available) 150 m.
-- **Acceptance:** measured versus approximate distance is labeled; motorcycle/car/bus/truck/person reported separately; default versus larger inference resolution; recall, confidence and tracking continuity reported with denominators.
-- **Verification:** rerun evaluation and reconcile annotations; no unsupported range claim.
+- **Output:** typed control points, image/ground coordinate spaces, metadata, quality, validity region, and zones in `src/crossguard/calibration/models.py`.
+- **Acceptance:** dimensions, finite coordinates, provenance, matrix structure and quality are explicit; invalid objects cannot be used as valid calibrations.
+- **Verification:** synthetic model/invalid-state checks in `tests/test_calibration.py`.
+- **Status:** Implemented; measured and approximate provenance remain distinct.
+
+### M2-02 Homography and persistence
+- **Dependencies:** M2-01
+- **Output:** stable image-to-ground homography, forward/inverse transforms, quality assessment, JSON save/load.
+- **Acceptance:** >=4 paired non-collinear controls; duplicates, non-finite data, bad dimensions, unstable/singular matrices, excess reprojection error, and out-of-region transforms fail explicitly; load re-solves and checks serialized values.
+- **Verification:** synthetic known-coordinate, round-trip, known-distance, error, tampered-JSON and invalid-geometry tests.
+- **Status:** Implemented; synthetic transform tests pass.
+
+### M2-03 ROI and zone geometry
+- **Dependencies:** M2-01, M2-02
+- **Output:** validated image/ground polygons for road ROI, crossing, pedestrian waiting, vehicle approach, and calibration validity regions; point-in-polygon and zone queries.
+- **Acceptance:** no rectangular-road assumption; reject degenerate/self-intersecting/out-of-image polygons; boundary policy is explicit; JSON preserves coordinate space.
+- **Verification:** polygon, boundary and zone tests.
+- **Status:** Implemented and covered by synthetic tests.
+
+### M2-04 Calibration visualization
+- **Dependencies:** M2-02, M2-03
+- **Output:** OpenCV overlay, labeled controls, projected ground grid, zones, validity region, saved image, and perspective-corrected ground-plane view.
+- **Acceptance:** frame/calibration dimension mismatch and invalid visualization inputs fail clearly; grid is restricted to the valid ROI.
+- **Verification:** image output and perspective-warp smoke tests.
+- **Status:** Implemented; synthetic image tests pass.
+
+### M2-05 Camera feasibility notebook
+- **Dependencies:** M1-04; M2-01 through M2-04; two Drive videos.
+- **Output:** `notebooks/CROSSGUARD_M2_Camera_Feasibility.ipynb`; per-video/per-resolution outputs plus comparison, evaluation, and annotation/review templates in a unique Drive folder.
+- **Acceptance:** T4 guard; separate SHA-256-checked runs; metadata and representative frames; configurable calibration/zones/provenance; existing M1 detection and full pipeline at 640/960; annotation-aware recall and continuity/fragmentation/ID-switch metrics; no fabricated distance/accuracy and no overwritten outputs.
+- **Verification:** notebook JSON/Python syntax, local imports/API compatibility, and static content validation. Colab execution and all camera-specific measurements remain pending.
+- **Status:** Notebook created and locally validated; not run in Colab.
+
+### M2-06 Geometry and feasibility tests
+- **Dependencies:** M2-01 through M2-04
+- **Output:** comprehensive synthetic tests for transforms, polygons/zones, persistence/invalid handling, and annotation-aware metrics.
+- **Acceptance:** known synthetic truth and explicit metric numerators/denominators; all M1 tests continue passing; no test skipped to obtain a pass.
+- **Verification:** `PYTHONPATH=src PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q`.
+- **Status:** 38 M2 calibration/evaluation tests pass; full suite passes 60 tests (38 M2 + 22 existing M1), 0 skipped. Plugin auto-loading is disabled in this host because its inherited ROS `launch_testing` plugin is incompatible with pytest 9.
+
+### M2-07 Documentation and experimental review
+- **Dependencies:** M2-01 through M2-06; actual Colab runs and reviewed annotations for feasibility conclusions.
+- **Output:** README, design, task, feasibility, and evaluation updates; reconciled per-video/per-resolution report.
+- **Acceptance:** methodology, coordinate assumptions, setup, provenance, bin widths, limitations and pending camera measurements documented; no unsupported operating range claim.
+- **Verification:** documentation review against notebook outputs and annotations.
+- **Status:** Documentation updated for implementation. M2 remains in progress pending actual T4 runs, ground-truth annotations, and manual review.
 
 ## M3 — Speed and arrival
 ### M3-01 Speed estimation

@@ -71,3 +71,29 @@ Results describe the evaluated clips/camera only; no universal range or safety g
 
 ## M0 state
 No ground-truth annotations, reference timings, or measured distances are available here. Detection accuracy, recall, tracking accuracy, and camera range remain unevaluated. The M1 run comparison above contains only supplied first-run counts and throughput plus explicit pending fields; it is not a ground-truth evaluation.
+
+## M2 camera calibration and feasibility evaluation
+
+**Implementation status:** calibration/geometry APIs, synthetic tests, visualization utilities, and `notebooks/CROSSGUARD_M2_Camera_Feasibility.ipynb` are implemented. The notebook has not run in Colab. It has not established camera feasibility, and no new measured/approximate detection-range results are available.
+
+### Calibration provenance and region
+
+Use a fixed camera and at least four paired image-pixel/ground-plane controls. Ground axes are X lateral metres and Y longitudinal metres on the local road plane. Record camera/site, frame dimensions, timestamp, source video/checksum, calibration date, control measurements and provenance. Prefer surveyed distances. A visual estimate must be tagged `approximate`; no scale can be inferred from pixels alone. Do not mix provenance classes without explicitly defining how the lower-quality source affects the fit. Record the valid image polygon and zones; never use the mapping outside that region. Check reprojection errors and independent reference points. A low in-sample residual from exactly four controls is not independent validation.
+
+### Resolution and per-video protocol
+
+The M2 Colab notebook requires NVIDIA T4 and processes each video as a separate experiment. It extracts seven representative frames for configuration, evaluates detector-only latency on up to 50 evenly spaced frames, and runs the existing M1 `VideoPipeline` across the full video at 640 and 960. Each result records input SHA-256 before/after, reported frame metadata, model/configuration/library versions, calibration status, class counts, pipeline duration and throughput, and detector sample timing. Outputs use a unique Drive run directory; no previous run is deleted.
+
+### Metrics and denominators
+
+- **Raw per-class count:** number of detections emitted by the detector over all successfully processed frames for `person`, `motorcycle`, `car`, `bus`, and `truck`; report processed-frame denominator/scope. This is not precision or recall.
+- **Detection recall:** one-to-one class-wise greedy matching at IoU >= 0.5 on the explicitly sampled frames; numerator = matched visible annotated boxes, denominator = annotated visible boxes. Report each class, sample scope and annotation file/hash. With no ground truth, denominator is zero and recall is null/unavailable.
+- **Distance-bin recall:** same matched/annotated numerator and denominator, stratified by class, bin, and separate `measured` versus `approximate` provenance. Notebook centers: 30, 50, 80, 100, 112, 130, 150 m; half-width 5 m; interval `[center-5, center+5)`. Unknown distance is excluded. Empty bin denominator is zero and recall is null, never a fabricated zero-error or range result.
+- **Confidence distribution:** count, mean, median, min, max for detector outputs on sampled frames, per class. Scope includes unmatched detections; this describes model scores and does not imply correctness.
+- **Tracking continuity:** numerator = adjacent labelled GT observation pairs, within configured frame gap, matched at IoU >= 0.5 and retaining one tracker ID; denominator = eligible adjacent GT pairs. Report per class.
+- **ID switches:** numerator = eligible adjacent GT pairs that are both matched but change tracker ID; denominator = eligible adjacent labelled GT pairs. State frame-gap/occlusion policy.
+- **Fragmentation:** numerator = extra distinct tracker-ID segments beyond one per annotated GT track; denominator = annotated GT tracks. Report missed/unmatched GT separately through recall/coverage; lack of a tracker ID must not be interpreted as zero identity errors.
+- **Detector latency:** report sampled detector calls, total timed inference duration, mean/median seconds and scope; excludes tracker/render/encode.
+- **Full-pipeline throughput:** report successfully processed frames / measured wall duration and internal pipeline FPS separately, for each video/resolution/device.
+
+Tracking identity metrics require `ground_truth_track_id`. The notebook accepts optional CSV annotations under `MyDrive/CROSSGUARD-DATA/annotations/m2_camera_feasibility/`, and writes a blank template if none exists. Its metrics remain unavailable until those annotations are supplied. No results from the M2 notebook are claimed before the actual T4 run, artifact review, and annotation audit.

@@ -12,7 +12,7 @@ CROSSGUARD AI is a software-first prototype exploring road-user detection, track
 |---|---|
 | M0 — Specifications and architecture | Complete |
 | M1 — YOLOv8 detection and ByteTrack | Implemented; validation in progress, not complete |
-| M2 — Calibration and camera feasibility | Not started |
+| M2 — Calibration and camera feasibility | Calibration foundation implemented; camera experiment pending |
 | M3 — Speed and arrival estimates | Not started |
 | M4 — Pedestrian state | Not started |
 | M5 — Two-stage conflict logic | Not started |
@@ -121,6 +121,27 @@ Use the new two-video notebook: [`notebooks/CROSSGUARD_M1_GPU_Validation_v2.ipyn
 
 Each experiment folder contains `annotated_video.mp4`, `detections.csv`, `tracking_summary.json`, and `experiment_metadata.json`. The run root contains `experiment_comparison.csv` and `manual_review_template.csv`. Detection/class counts are raw outputs, not accuracy measures; a successful notebook run does not substitute for manual review or annotated ground truth. No historical run folder is deleted automatically.
 
+## M2: camera calibration and feasibility
+
+M2 provides a site-specific image-to-road-plane foundation in `src/crossguard/calibration/`. It does not calculate speed or ETA. Calibration requires at least four paired, non-collinear image points and ground-plane points. Prefer more distributed reference points and independent check points. Ground coordinates are metres with X lateral and Y longitudinal along a locally planar road surface. Keep the camera fixed and calibrate each camera/video geometry separately.
+
+Create `CalibrationMetadata` with a camera ID, UTC creation time, source video, and explicit `DistanceProvenance.MEASURED` or `APPROXIMATE`. Do not derive metres from pixel spacing. Approximate labels remain explicitly approximate. `calibrate_camera()` checks duplicate/collinear controls, dimensions, bounds, matrix stability/invertibility, valid ROI geometry, and reprojection error (default maximum RMSE 0.25 m). It returns a valid-region polygon and quality record or raises an actionable `CalibrationError`; transformations reject points outside the valid region by default. Calibration JSON is re-fitted and checked against its controls when loaded.
+
+`Polygon` zones declare either `CoordinateSpace.IMAGE_PIXELS` or `CoordinateSpace.GROUND_METERS`. The package validates simple non-degenerate polygons, image bounds, unique zone names, point-in-polygon queries, JSON serialization, OpenCV overlays, projected ground grids, and perspective-corrected views. A homography represents one plane; road grade, lens distortion, camera movement, inaccurate measurements, or extrapolation beyond the valid region can invalidate mapped positions. It is not a universal distance/range guarantee.
+
+Run the M2 experiment in Colab using [`notebooks/CROSSGUARD_M2_Camera_Feasibility.ipynb`](notebooks/CROSSGUARD_M2_Camera_Feasibility.ipynb):
+
+1. Put both M1 videos in `MyDrive/CROSSGUARD-DATA/raw/` using their specified filenames.
+2. Make current repository source available in the configured `main` branch or upload a repository-root ZIP to `/content/CROSSGUARD-AI.zip`.
+3. Select **Runtime → Change runtime type → T4 GPU**. Run the first cells through Drive input verification and representative-frame extraction; mount Drive when prompted.
+4. Inspect the displayed frames, then fill the following `CALIBRATION_CONFIGS` cell with corresponding reference pixels, measured or clearly approximate ground coordinates, provenance, and zones. Do not mix measured and approximate control points in one fit.
+5. If available, place per-video manual labels at `MyDrive/CROSSGUARD-DATA/annotations/m2_camera_feasibility/video_1.csv` and `video_2.csv`. The notebook writes a schema template; labels include frame, class, box, distance and source, and optional ground-truth track ID.
+6. Run the remaining cells through completion. Results go to a unique `MyDrive/CROSSGUARD-DATA/outputs/m2_camera_feasibility_<UTC>_<suffix>/` folder, with separate video/resolution results and comparison outputs. Prior runs are retained.
+
+The notebook compares YOLOv8 at 640 and 960 pixels and runs the existing M1 video pipeline independently at both resolutions for both videos. Recall, ID continuity, ID switches, and fragmentation require manual ground truth. Missing labels produce unavailable/null metrics with explicit denominators, not fabricated zeros. Distance bins are centered on 30, 50, 80, 100, 112, 130 and 150 m with a preregistered ±5 m half-width, and measured/approximate sources remain separate. Empty bins have denominator zero and null recall. No Colab experiment has been run as part of this implementation, so no camera feasibility result is claimed.
+
+Run calibration and regression tests locally with `python -m pytest -q`. M2 has no speed, ETA, pedestrian-state, conflict, or warning behavior.
+
 ## Detection classes
 Initial pretrained YOLOv8 COCO IDs: `person=0`, `car=2`, `motorcycle=3`, `bus=5`, `truck=7`. COCO does not give this project dedicated auto-rickshaw, tractor or cattle classes. A motorcycle rider can be detected as a person and must not automatically be interpreted as a pedestrian; this ambiguity is an explicit evaluation target.
 
@@ -140,4 +161,4 @@ Keep source video local unless sharing is authorized. Record clip identifiers/ch
 Cross-document review establishes a consistent COCO class map, zone-derived states, calibrated-only speed/ETA, no weighted risk score, exact two-stage predicates and conservative degraded semantics. Open engineering inputs include the actual camera and placement, calibration survey, available video, frame timestamps, operating speed distribution, warning-window/safety-margin values, clearance-time policy and deployment hardware. These need measurement/configuration before later milestones can claim feasibility. This project structure is a prototype and has no safety certification.
 
 ## Remaining M1 work
-The YOLOv8 detector, ByteTrack adapter, track history, direction estimate, video pipeline and exports are implemented. Retain/reconcile experiment 1 artifacts, run experiment 2, and complete separate manual reviews for both videos (pedestrian, motorcycle and vehicle detections, boxes, ID continuity/switches/loss, direction, false detections and misses). See the independent comparison and review template in `specs/evaluation-plan.md`. M1 does not emit calibrated speed, ETA or conflict warnings. M2 has not started; begin it only after M1 acceptance is reviewed.
+The YOLOv8 detector, ByteTrack adapter, track history, direction estimate, video pipeline and exports are implemented. Retain/reconcile experiment 1 artifacts, run experiment 2, and complete separate manual reviews for both videos (pedestrian, motorcycle and vehicle detections, boxes, ID continuity/switches/loss, direction, false detections and misses). See the independent comparison and review template in `specs/evaluation-plan.md`. M1 does not emit calibrated speed, ETA or conflict warnings. M2 calibration and feasibility tooling is implemented; run and review the camera experiment before claiming feasibility or starting M3.

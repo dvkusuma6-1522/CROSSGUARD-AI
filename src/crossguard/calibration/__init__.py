@@ -1,0 +1,73 @@
+"""Site-specific ground-plane calibration and road-zone geometry."""
+
+from crossguard.calibration.geometry import (
+    GeometryError,
+    point_in_polygon,
+    validate_image_dimensions,
+    validate_polygon,
+    validate_zones,
+)
+from crossguard.calibration.evaluation import (
+    DEFAULT_DISTANCE_BINS,
+    AnnotationDistanceSource,
+    DetectionRecord,
+    DistanceBin,
+    GroundTruthRecord,
+    ROAD_USER_CLASSES,
+    bbox_iou,
+    evaluate_detection_recall,
+    evaluate_tracking_continuity,
+)
+from crossguard.calibration.homography import (
+    CalibrationError,
+    calibrate_camera,
+    calibration_from_dict,
+    load_calibration,
+    point_in_zone,
+    save_calibration,
+    to_dict,
+    transform_ground_to_image,
+    transform_image_to_ground,
+)
+from crossguard.calibration.models import (
+    CalibrationMetadata,
+    CalibrationQuality,
+    CameraCalibration,
+    CoordinateSpace,
+    DistanceProvenance,
+    GroundControlPoint,
+    Polygon,
+)
+
+__all__ = [
+    "CalibrationError",
+    "CalibrationMetadata",
+    "CalibrationQuality",
+    "CameraCalibration",
+    "AnnotationDistanceSource",
+    "CoordinateSpace",
+    "DEFAULT_DISTANCE_BINS",
+    "DetectionRecord",
+    "DistanceBin",
+    "DistanceProvenance",
+    "GeometryError",
+    "GroundTruthRecord",
+    "ROAD_USER_CLASSES",
+    "GroundControlPoint",
+    "Polygon",
+    "calibrate_camera",
+    "calibration_from_dict",
+    "load_calibration",
+    "bbox_iou",
+    "evaluate_detection_recall",
+    "evaluate_tracking_continuity",
+    "point_in_polygon",
+    "point_in_zone",
+    "save_calibration",
+    "to_dict",
+    "transform_ground_to_image",
+    "transform_image_to_ground",
+    "validate_image_dimensions",
+    "validate_polygon",
+    "validate_zones",
+]
