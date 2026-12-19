@@ -119,11 +119,15 @@ M2 implementation tooling is in place; camera-specific measurements, Colab runs,
 - **Output:** timestamp-based calibrated speed estimates and quality flags.
 - **Acceptance:** handles invalid time/distance, moving camera and poor calibration; pixels alone never yield speed.
 - **Verification:** mathematical unit tests with known synthetic trajectories and measured-distance footage comparison.
+- **Implementation status:** Implemented in `src/crossguard/speed_estimation/`; synthetic m/s/km/h, invalid-time, stale, moving-camera, poor-calibration, fragmented-track, non-finite configuration and implausible-speed tests pass. Inputs are calibrated ground-plane coordinates. Default 40 m/s maximum and 0.5 s observation-gap gates are configurable prototype thresholds, not validated safety limits.
+- **Validation status:** Real calibration/trajectory comparison pending; M2 camera experiment and review remain outstanding.
 ### M3-02 ETA
 - **Dependencies:** M3-01, crossing geometry
 - **Output:** approach ETA or explicit unavailable reason.
 - **Acceptance:** formula uses m/s; away/stale/un-calibrated tracks yield no numeric ETA.
 - **Verification:** unit tests for positive approach, moving away and invalid values.
+- **Implementation status:** Implemented in `src/crossguard/arrival_estimation/`; formula, zero-distance boundary, minimum history, continuity, age, gap, direction, calibration, provenance and non-finite configuration/result checks pass.
+- **Validation status:** No measured ETA accuracy evidence; annotated/calibrated video validation pending.
 
 ## M4 — Pedestrian state
 ### M4-01 Zone state machine
@@ -131,11 +135,15 @@ M2 implementation tooling is in place; camera-specific measurements, Colab runs,
 - **Output:** debounced WAITING/CROSSING/CLEARED state from trajectories and polygons.
 - **Acceptance:** documented transitions; no pose estimation; boundary flicker/lost detections handled as unknown/degraded where needed.
 - **Verification:** unit tests on synthetic paths and manual annotated clip review.
+- **Implementation status:** Implemented in `src/crossguard/pedestrian/state.py`; debounce, transitions, zone ambiguity and lost-track tests pass.
+- **Validation status:** Manual annotated clip review pending; no intent or clearance accuracy claim.
 ### M4-02 Clearance estimate
 - **Dependencies:** M4-01, calibrated crossing geometry
 - **Output:** clearance duration with provenance/uncertainty or unavailable status.
 - **Acceptance:** assumptions explicit; unavailable duration blocks Stage B inference.
 - **Verification:** compare against independently timed ordinary crossing footage; report error/limitations.
+- **Implementation status:** Directional ground-plane metre trajectory, crossing entry/exit, calibration error/provenance, freshness, monotonicity, gap and minimum-progress checks implemented; explicit demo-only `SIMULATED` clearance remains labelled. Invalid/incomplete evidence returns unavailable and blocks Stage B.
+- **Validation status:** Independent timing comparison pending; simulation values are not evaluation data.
 
 ## M5 — Two-stage conflict rules
 ### M5-01 Preventive and active rules
@@ -143,6 +151,8 @@ M2 implementation tooling is in place; camera-specific measurements, Colab runs,
 - **Output:** deterministic rules and late flag.
 - **Acceptance:** exact specified predicates; no weighted score; missing prerequisites do not imply safety.
 - **Verification:** exhaustive boundary tests including ETA equals threshold, <5 s late boundary and unknown prerequisites.
+- **Implementation status:** Exact deterministic pairwise predicates, strict `<5 s` late flag, missing-input/provenance degradation, pair-keyed event cooldown and persistent active warnings/buzzer implemented and regression-tested. Cooldown suppresses only duplicate event records.
+- **Validation status:** Unit tests do not establish suitable thresholds or real-scene warning performance.
 
 ## M6 — Simulated alerts and event log
 ### M6-01 Alert mapping
@@ -150,11 +160,15 @@ M2 implementation tooling is in place; camera-specific measurements, Colab runs,
 - **Output:** driver/pedestrian/system text and simulated buzzer state.
 - **Acceptance:** approved vocabulary only; no safe-crossing language; output source distinguishes simulation from observed detection/failure.
 - **Verification:** message mapping tests and failure-state checks.
+- **Implementation status:** Approved warning vocabulary, health mapping and simulated buzzer state implemented; source is labelled.
+- **Validation status:** Physical alert hardware is out of scope; no real alert validation.
 ### M6-02 SQLite logging
 - **Dependencies:** M6-01
 - **Output:** versioned schema and event repository.
 - **Acceptance:** required fields persisted, nullable when unknown, UTC timestamps, database failures visible; no synthetic test rows mistaken for experiment data.
 - **Verification:** temporary-database round-trip and schema migration tests.
+- **Implementation status:** SQLite schema version 1, explicit v0-to-v1 migration, persistent in-memory connection, UTC timestamps, nullable fields, normalized source distinction, history, visible persistence errors and retryable demo writes implemented and tested.
+- **Validation status:** Local SQLite tests only; durability and storage policy are not evaluated.
 
 ## M7 — Dashboard
 ### M7-01 Streamlit monitoring/configuration
@@ -162,6 +176,8 @@ M2 implementation tooling is in place; camera-specific measurements, Colab runs,
 - **Output:** specified dashboard sections and operator configuration.
 - **Acceptance:** dark readable hierarchy; actual detections, simulated warnings and failures visibly distinct; no safe claim.
 - **Verification:** launch documented command and manually inspect interactions with sample video and explicit degraded cases.
+- **Implementation status:** Dark Streamlit dashboard, deterministic step-by-step CPU demo, failure scenarios, event history and unavailable evaluation summary implemented. Explicit recorded-file action reuses the existing M1 detector/tracker/video pipeline on CPU.
+- **Validation status:** Complete suite passes (97 passed, 0 skipped); dashboard headless startup succeeded. Interactive browser/laptop review pending; uploaded-video inference was not executed in this task.
 
 ## M8 — Evaluation and documentation
 ### M8-01 Evaluation runner/report
@@ -169,8 +185,12 @@ M2 implementation tooling is in place; camera-specific measurements, Colab runs,
 - **Output:** actual per-condition metrics and tables.
 - **Acceptance:** includes recall, continuity, speed error, correct/false/missed warnings, late warnings and lead time; denominators, confidence/provenance and limitations included; no fabricated values.
 - **Verification:** rerun from documented annotations and reconcile table against output.
+- **Implementation status:** Annotation/prediction matching uses one-to-one class/frame IoU (default 0.5); track metrics require GT IDs; warning metrics require labelled episodes; strict late status uses ETA <5 s. Simulated inputs are excluded case-insensitively; empty ground truth and insufficient labels return unavailable with reasons.
+- **Validation status:** No annotations supplied, so real accuracy/error metrics remain unavailable. This is reporting infrastructure, not an evaluation result.
 ### M8-02 Final reproducibility/safety review
 - **Dependencies:** M8-01
 - **Output:** reproducible setup, known limitations and future roadmap.
 - **Acceptance:** no claim of accident prevention, universal detection range, safety guarantee or production readiness.
 - **Verification:** README/spec review and clean documented run.
+- **Implementation status:** README and design/task/conflict/evaluation specifications updated with setup, flow and limitations.
+- **Validation status:** Full software suite passes; no Colab experiment, real-camera validation or manual dashboard review was run for M3–M8.

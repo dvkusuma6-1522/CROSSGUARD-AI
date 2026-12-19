@@ -18,9 +18,20 @@ venv/
 *.engine
 data/videos/*
 !data/videos/.gitkeep
+data/validation/videos/*
+!data/validation/videos/.gitkeep
+data/validation/frames/*
+!data/validation/frames/.gitkeep
+data/validation/annotations/*
+!data/validation/annotations/.gitkeep
+data/validation/splits/*
+!data/validation/splits/.gitkeep
+data/validation/metadata/*
+!data/validation/metadata/.gitkeep
 outputs/*
 !outputs/.gitkeep
 *.sqlite
+*.sqlite3
 *.db
 
 # Notebook/editor/OS

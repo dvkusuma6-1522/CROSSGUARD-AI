@@ -13,14 +13,14 @@ CROSSGUARD AI is a software-first prototype exploring road-user detection, track
 | M0 — Specifications and architecture | Complete |
 | M1 — YOLOv8 detection and ByteTrack | Implemented; validation in progress, not complete |
 | M2 — Calibration and camera feasibility | Calibration foundation implemented; camera experiment pending |
-| M3 — Speed and arrival estimates | Not started |
-| M4 — Pedestrian state | Not started |
-| M5 — Two-stage conflict logic | Not started |
-| M6 — Simulated alerts and SQLite events | Not started |
-| M7 — Streamlit dashboard | Not started |
-| M8 — Evaluation and documentation | Not started |
+| M3 — Speed and arrival estimates | Implemented with synthetic unit coverage; real calibration/trajectory validation pending |
+| M4 — Pedestrian state and clearance | Implemented with synthetic zone/trajectory coverage; field validation pending |
+| M5 — Two-stage conflict logic | Implemented and boundary-tested; safety performance unvalidated |
+| M6 — Simulated alerts and SQLite events | Implemented; simulated event round-trip tested |
+| M7 — Streamlit dashboard and CPU demo | Implemented; local interactive/manual review pending |
+| M8 — Evaluation framework | Annotation-aware reporting implemented; real annotated evaluation pending |
 
-M0 specifies the architecture and behavior. M1 provides detection and tracking. No speed, ETA, crossing-state, conflict or warning behavior has been implemented. Experiment 1 counts are recorded below as reported run outputs, not accuracy measurements.
+M0 specifies the architecture and behavior. M1 provides detection and tracking; M2 provides calibration and geometry foundations. M3–M8 application code and an explicitly simulated end-to-end laptop demonstration are implemented. They have synthetic/unit test evidence only: there is no camera feasibility, detection accuracy, speed/ETA accuracy, or real-world warning reliability claim. Experiment 1 counts are reported raw outputs, not accuracy measurements.
 
 ## Specification set
 
@@ -38,11 +38,11 @@ One Python package under `src/crossguard` contains independently testable detect
 
 ```text
 specs/                 requirements, design, tasks, feasibility, conflict, evaluation
-src/crossguard/         independently testable application package (future milestones)
+src/crossguard/         independently testable application package
   detection/ tracking/ calibration/ speed_estimation/ arrival_estimation/
-  pedestrian/ conflict_engine/ alerts/ event_logger/ pipeline/
-dashboard/              Streamlit entry point (future milestone)
-tests/                  unit and integration tests (future milestones)
+  pedestrian/ conflict_engine/ alerts/ event_logger/ evaluation/ pipeline/
+dashboard/              Streamlit control room and simulation demo
+tests/                  unit and integration tests
 data/videos/            local video inputs (ignored by Git)
 data/annotations/       versioned annotation manifests/labels
 outputs/                local generated outputs (ignored by Git)
@@ -53,32 +53,37 @@ run.py                  local recorded-video M1 runner
 ```
 
 ## Setup
-Target runtime is Python 3.11. From the repository root, create and activate a virtual environment, then install dependencies:
+Use Python 3.12 for the pinned demo runtime and for Streamlit Community Cloud. From the repository root, create and activate a virtual environment, then install the lightweight runtime:
 
 ```bash
-python3.11 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-`requirements.txt` includes `lap>=0.5.12,<0.6`, which Ultralytics' native ByteTrack implementation uses for linear assignment. The lower bound is required by Ultralytics; keeping the upper bound below the next major release avoids silently adopting an unvalidated API. Install the project requirements before running the tests so ByteTrack's regression test can construct the native tracker. If testing alone, the minimal additional tracker dependency can be installed with `python -m pip install 'lap>=0.5.12,<0.6'`; this does not replace installing the rest of `requirements.txt` for the application.
+`requirements.txt` is the pinned, CPU-friendly demo deployment set. It uses headless OpenCV and does not install YOLO, PyTorch, or ByteTrack. For local recorded-video inference, install `requirements-inference.txt`; this adds Ultralytics, OpenCV, and `lap` (ByteTrack's linear-assignment dependency). Those packages are intentionally excluded from the public demo install so a cloud app can start without model weights or a large inference stack. Run automated tests in the optional inference environment because ByteTrack tests require `lap`.
 
 Run the regression suite from the activated environment with:
 
 ```bash
-python -m pytest -q
+PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=src python -m pytest -q
 ```
 
-The current development environment was Python 3.12.3; Python 3.11 compatibility has not yet been verified. Model weights are not committed; Ultralytics downloads `yolov8n.pt` on first use unless `--model` names a local checkpoint. Record checkpoint/version in experiment records.
+Model weights are not committed; local Ultralytics inference downloads `yolov8n.pt` on first use unless a local checkpoint is selected. Record checkpoint/version in experiment records. The hosted app disables recorded-video inference by default; set `CROSSGUARD_ENABLE_RECORDED_INFERENCE=1` only in a suitably provisioned local environment.
 
 ## M1: recorded-video detection and tracking
 
-Run a local MP4 or AVI:
+Install the optional inference requirements, then run a local MP4 or AVI:
+
+```bash
+python -m pip install -r requirements-inference.txt
+```
 
 ```bash
 python run.py --input data/videos/traffic.mp4
 ```
+
 
 Available options:
 
@@ -154,8 +159,36 @@ Initial pretrained YOLOv8 COCO IDs: `person=0`, `car=2`, `motorcycle=3`, `bus=5`
 
 The prototype's `<5 s` late-warning classification is an evaluation convention, not a stopping-time or safety guarantee. Conflict decisions require valid approach direction, calibration, ETA and pedestrian clearance-time inputs. Unknown input is degraded/unevaluable, never safe.
 
+## M3–M8 implementation and laptop demo
+
+The domain components are under `src/crossguard/`: `speed_estimation` uses finite-window least-squares velocity from timestamped ground-plane metre points, rejecting speeds above its configurable 40 m/s prototype gate and fragmented observations (the gate is not safety-validated); `arrival_estimation` computes path distance divided by positive toward-crossing speed; `pedestrian` implements the debounced `UNKNOWN → WAITING → CROSSING → CLEARED` zone state flow and a directional, calibrated ground-plane clearance estimate; `conflict_engine` applies the exact independent pairwise Stage A/B rules, while cooldown suppresses duplicate persistence only and leaves active warnings/buzzer output active; `alerts` maps decisions and health to display text; `event_logger` persists versioned UTC SQLite rows; and `evaluation` matches predictions to annotations using one-to-one class/frame IoU matching (default 0.5), with numerator, denominator, scope, provenance, and unavailable reasons. Streamlit only composes these components.
+
+Install the declared dependencies and launch the deterministic CPU demonstration from the repository root:
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+PYTHONPATH=src streamlit run dashboard/app.py
+```
+
+Demo mode is selected by default and always displays `DEMO MODE — SIMULATED DATA`. Choose **approach and conflict** and advance the timeline: (0) approaching vehicle and waiting pedestrian with ETA outside the preventive window; (1) Stage A `WAIT — VEHICLE APPROACHING`; (2) pedestrian crossing with no temporal overlap; (3) Stage B `SLOW DOWN` / `DANGER — POTENTIAL CONFLICT`, simulated buzzer, and SQLite event. Additional selectors demonstrate a moving-away vehicle, no pedestrian, cleared pedestrian, missing calibration, lost vehicle track, missing clearance, and camera/model failure. Inputs use synthetic IDs and values, carry simulated provenance, and never initialize YOLO or open a camera. Event history is at `outputs/crossguard_events.sqlite3` by default; set `CROSSGUARD_DB_PATH` to choose another local path. SQLite failures are displayed and are not reported as successful saves.
+
+Turn **Demo mode** off to upload a recorded MP4/AVI. Press **Run existing M1 detection and tracking** to invoke the unchanged YOLOv8 → ByteTrack → `VideoPipeline` on CPU; the dashboard displays its annotated video, raw counts, tracking observations and export paths. This operation may take time and requires model weights. Without explicitly configured valid calibration and zones, speed, ETA, pedestrian state, conflicts and warnings remain unavailable. No live camera, physical buzzer, or warning control is connected.
+
+The evaluation table reports unavailable values when annotated ground truth is absent and excludes records marked simulated. Synthetic demo outputs are not M1/M2 experiment data or M8 accuracy evidence. M1 manual video reviews and M2 Colab camera/calibration experiments remain outstanding. M3/M4 observed estimates require a fixed camera and valid site calibration; M5 warning behavior requires annotated scenarios and threshold review. No code or unit test establishes real-world performance, safety, or crossing feasibility.
+
 ## Data and experimental integrity
 Keep source video local unless sharing is authorized. Record clip identifiers/checksums, camera conditions, distance provenance, model/checkpoint, resolution, calibration/configuration and annotation version. Separate measured distances from approximate visual annotations. Never stage real traffic conflicts. Generate metrics and tables only from actual annotated runs; do not enter fabricated events as observations.
+
+## Public demo deployment
+
+The recommended first public host is Streamlit Community Cloud, using `dashboard/app.py` on Python 3.12 and the root `requirements.txt`. Demo Simulation is enabled by default and does not load YOLO or open a camera. The hosted deployment keeps recorded inference local-only; it is not a live camera or RTSP service. Local M1 inference remains available with the optional `requirements-inference.txt` and `CROSSGUARD_ENABLE_RECORDED_INFERENCE=1`.
+
+The default SQLite database is `outputs/crossguard_events.sqlite3`; set `CROSSGUARD_DB_PATH` to select a different writable path. The database is created on startup. Community Cloud's local filesystem must be treated as temporary: event history is not promised to survive app restarts or redeployments. Use a separate persistent service before making any durability claim.
+
+See [`docs/SUBMISSION_DEMO_GUIDE.md`](docs/SUBMISSION_DEMO_GUIDE.md), [`docs/SUBMISSION_CHECKLIST.md`](docs/SUBMISSION_CHECKLIST.md), and [`docs/COMMUNITY_CLOUD_DEPLOYMENT.md`](docs/COMMUNITY_CLOUD_DEPLOYMENT.md) for the timed presentation, honest submission checklist, and manual deployment procedure.
 
 ## M0 review and unresolved inputs
 Cross-document review establishes a consistent COCO class map, zone-derived states, calibrated-only speed/ETA, no weighted risk score, exact two-stage predicates and conservative degraded semantics. Open engineering inputs include the actual camera and placement, calibration survey, available video, frame timestamps, operating speed distribution, warning-window/safety-margin values, clearance-time policy and deployment hardware. These need measurement/configuration before later milestones can claim feasibility. This project structure is a prototype and has no safety certification.

@@ -1,6 +1,12 @@
 # Experimental Evaluation Plan
 
-**Status:** M1 experiment 1 metrics are recorded below from the user-provided run report. Its raw artifacts are unavailable in this workspace and manual review is outstanding. Experiment 2 is prepared but not run. No accuracy metrics are claimed.
+**Status:** M1 experiment 1 metrics below are user-reported raw outputs; artifacts and manual review remain unavailable. Experiment 2 and M2 Colab evaluation are pending. M8 annotation-aware metric structures are implemented and synthetic-tested; no ground-truth data is present, so no performance result is claimed.
+
+## M8 software reporting interface
+
+`src/crossguard/evaluation/metrics.py` accepts distinct ground-truth annotation rows and prediction/observation rows. Detection matching is one-to-one, grouped by video/frame/class, using greedy descending intersection-over-union (IoU) with a configurable default threshold of 0.5. Recall is matched predicted boxes / eligible annotated boxes. Invalid boxes cannot match. Records marked simulated are excluded case-insensitively; missing source defaults to observed for legacy annotation/prediction tables, so new datasets should always provide `source` explicitly. Every metric reports numerator, denominator, annotation scope and provenance; unavailable metrics include a reason. Empty ground truth yields unavailable values with denominator zero, not zero performance.
+
+Tracking continuity, ID switches and fragmentation are available only when every detection annotation has a ground-truth track ID. Eligible adjacent GT track observations define the continuity/switch denominator; a missed prediction is not silently removed from that denominator. Fragmentation counts additional matched prediction segments per annotated GT track. Speed and ETA errors compare finite prediction values with corresponding labelled GT values only after box matching; incomplete or invalid pairs yield unavailable. Correct/false/missed warning measures require labelled conflict episodes and warning records linked by episode ID. Late warnings are calculated from finite warning ETA using strict ETA < 5.0 seconds; caller-supplied `late` flags are ignored. Lead time requires linked episode and warning timestamps. Degraded/unavailable decision rate is descriptive and uses decision records as denominator; it is not an accuracy score. These metric rules and the annotation schema are software conventions, not validated operational measures. No M8 performance evaluation has been run.
 
 ## M1 independent run comparison
 

@@ -1,6 +1,6 @@
 # Conflict Detection and Warning Specification
 
-**Status:** Deterministic design for later implementation; no conflict engine exists in M0.
+**Status:** Implemented in `src/crossguard/conflict_engine/engine.py` and unit-tested. Threshold suitability and real-scene behavior remain unvalidated.
 
 ## Inputs and validity gates
 For each pedestrian/vehicle pair provide: pedestrian state and zone proximity; vehicle approach direction; valid track age/continuity; calibrated distance along path to conflict line; positive vehicle speed in m/s; ETA; pedestrian clearance time; configuration thresholds; and upstream health/quality. IDs pair tracks only for the current scene/time and do not establish intent. Reject stale, non-finite, uncalibrated or direction-ambiguous inputs. Unknown prerequisites make the decision `UNEVALUABLE` and may activate a relevant degraded/system message; they do not mean safe.
@@ -25,8 +25,10 @@ potential_conflict = (
 
 All terms must be valid: ETA is calibrated, nonnegative and current; clearance time is positive and has a documented source/quality; safety margin is configured nonnegative. When true, issue driver `SLOW DOWN`, pedestrian `DANGER — POTENTIAL CONFLICT`, activate simulated buzzer and record an event. Do not collapse multiple pairs into a weighted score. Pair selection and duplicate suppression/cooldown are implementation details to specify and test before M5; they must not suppress a distinct active conflict.
 
+Implementation evaluates one pair per call. Cooldown identity is `(pedestrian_track_id, vehicle_track_id, stage)`; a different pair is not suppressed. Cooldown suppresses duplicate event persistence only: an active qualifying decision continues to return warning messages and buzzer state until its predicate ceases. Cooldown is a prototype duplicate filter, not a safety mechanism. Missing or contradictory provenance, clearance provenance inconsistent with the decision source, calibration, crossing geometry, ETA, track freshness or direction makes the decision unevaluable and produces no conflict or safe message. Any simulated required input marks the resulting decision simulated.
+
 ## Late warning
-If a warning is issued with estimated vehicle arrival strictly less than approximately 5 seconds, label it late. Five seconds is a prototype reporting threshold only, not a universal reaction, braking or stopping-time guarantee. Keep warning lead time (time from first warning to annotated conflict point/event) as a separate evaluation measure.
+If a warning is issued with estimated vehicle arrival strictly less than 5 seconds, label it late; ETA exactly 5 seconds is not late. Five seconds is a prototype reporting threshold only, not a universal reaction, braking or stopping-time guarantee. Keep warning lead time (time from first warning to annotated conflict point/event) as a separate evaluation measure.
 
 ## State/health behavior
 `WAITING`, `CROSSING`, `CLEARED` are trajectory/zone-derived. Debounce state transitions. If a pedestrian becomes `CLEARED`, remove that pedestrian from active pair decisions after configured persistence. Loss of a track, camera/model failure, poor tracking, missing calibration or missing clearance must invalidate dependent logic and be shown as degraded/failure. Recovery requires fresh valid observations; stale cached alert inputs cannot reactivate decisions.
