@@ -1,7 +1,7 @@
 # Optional local-only recorded-video M1 inference. This deliberately is not
 # loaded by the public demo deployment; it includes the heavy PyTorch stack.
 streamlit==1.68.0
-numpy==2.2.6
+numpy==2.3.3
 pandas==3.0.6
 pyarrow==26.0.1
 opencv-python==5.0.0.93
