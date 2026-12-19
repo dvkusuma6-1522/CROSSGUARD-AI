@@ -9,9 +9,15 @@ import sys
 
 import streamlit as st
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+SRC_DIR = PROJECT_ROOT / "src"
+if not SRC_DIR.is_dir():
+    raise RuntimeError(f"Project source directory not found: {SRC_DIR}")
+
 _DASHBOARD_DIR = Path(__file__).resolve().parent
-if str(_DASHBOARD_DIR) not in sys.path:
-    sys.path.insert(0, str(_DASHBOARD_DIR))
+for _import_path in (str(_DASHBOARD_DIR), str(SRC_DIR)):
+    if _import_path not in sys.path:
+        sys.path.insert(0, _import_path)
 
 from crossguard.demo import DemoRunner, SCENARIOS  # noqa: E402
 from demo_controls import (  # noqa: E402
